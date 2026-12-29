@@ -59,14 +59,18 @@ Java_com_halfclub_rf_core_dsp_NativeDspBridge_nativePushIq(
     auto* h = as_handle(ptr);
     if (!h || !data || len <= 0) return 0;
 
+    const jint arr_len = env->GetArrayLength(data);
+    const jint safe_len = (len < arr_len) ? len : arr_len;
+    if (safe_len <= 0) return 0;
+
     jbyte* elems = env->GetByteArrayElements(data, nullptr);
     if (!elems) return 0;
 
-    const auto written = h->ring->push(reinterpret_cast<const std::uint8_t*>(elems), static_cast<std::size_t>(len));
+    const auto written = h->ring->push(reinterpret_cast<const std::uint8_t*>(elems), static_cast<std::size_t>(safe_len));
     {
         std::lock_guard<std::mutex> lock(h->writer_mutex);
         if (h->writer->is_open()) {
-            h->writer->write_cs8(reinterpret_cast<const std::int8_t*>(elems), static_cast<std::size_t>(len));
+            h->writer->write_cs8(reinterpret_cast<const std::int8_t*>(elems), static_cast<std::size_t>(safe_len));
         }
     }
 
@@ -79,6 +83,7 @@ Java_com_halfclub_rf_core_dsp_NativeDspBridge_nativeComputeSpectrum(
     JNIEnv* env, jobject, jlong ptr, jfloatArray out_db, jfloatArray out_stats, jint max_blocks) {
     auto* h = as_handle(ptr);
     if (!h || !out_db) return JNI_FALSE;
+    if (static_cast<std::size_t>(env->GetArrayLength(out_db)) < h->fft->size()) return JNI_FALSE;
 
     const std::size_t needed = h->fft->size() * 2;
     if (h->ring->available_read() < needed) {
@@ -112,6 +117,7 @@ Java_com_halfclub_rf_core_dsp_NativeDspBridge_nativeGenerateTestFrame(
     JNIEnv* env, jobject, jlong ptr, jdouble phase, jfloatArray out_db, jfloatArray out_stats) {
     auto* h = as_handle(ptr);
     if (!h || !out_db) return;
+    if (static_cast<std::size_t>(env->GetArrayLength(out_db)) < h->fft->size()) return;
 
     const std::size_t pairs = h->dsp_scratch.size() / 2;
     h->fft->generate_test_iq(reinterpret_cast<std::int8_t*>(h->dsp_scratch.data()), pairs, phase);

@@ -75,20 +75,25 @@ class ToneGeneratorController(
     override val category = ToolCategory.Utilities
     private val _running = MutableStateFlow(false)
     override val isRunning: StateFlow<Boolean> = _running.asStateFlow()
+    private val generation = java.util.concurrent.atomic.AtomicInteger(0)
     @Volatile private var worker: Thread? = null
 
     fun startTone(freqHz: Float, waveform: String, amplitude: Float) {
         stop()
+        val myGen = generation.incrementAndGet()
         _running.value = true
         worker = Thread({
             val sr = 24000
-            val track = makeMonoPcmTrack(sr) ?: run { _running.value = false; return@Thread }
+            val track = makeMonoPcmTrack(sr) ?: run {
+                if (generation.get() == myGen) _running.value = false
+                return@Thread
+            }
             val buf = ShortArray(1024)
             var phase = 0.0
             val step = 2.0 * PI * freqHz / sr
             track.play()
             try {
-                while (_running.value) {
+                while (_running.value && generation.get() == myGen) {
                     for (i in buf.indices) {
                         val s = when (waveform) {
                             "Square" -> if (sin(phase) >= 0.0) 1.0 else -1.0
@@ -109,6 +114,7 @@ class ToneGeneratorController(
 
     fun startMetronome(bpm: Int, beatsPerBar: Int, onBeat: (Int) -> Unit) {
         stop()
+        val myGen = generation.incrementAndGet()
         _running.value = true
         worker = Thread({
             val sr = 24000
@@ -120,7 +126,7 @@ class ToneGeneratorController(
             track?.play()
             var beat = 0
             try {
-                while (_running.value) {
+                while (_running.value && generation.get() == myGen) {
                     onBeat(beat % beatsPerBar)
                     val tone = if (beat % beatsPerBar == 0) hi else lo
                     track?.write(tone, 0, tone.size)
@@ -136,6 +142,7 @@ class ToneGeneratorController(
 
     fun playMorse(morse: String, wpm: Int, toneHz: Double = 700.0) {
         stop()
+        val myGen = generation.incrementAndGet()
         _running.value = true
         worker = Thread({
             val sr = 24000
@@ -151,7 +158,7 @@ class ToneGeneratorController(
             }
             try {
                 for (ch in morse) {
-                    if (!_running.value) break
+                    if (!_running.value || generation.get() != myGen) break
                     when (ch) {
                         '.' -> { writeTone(dit, true); writeTone(dit, false) }
                         '-' -> { writeTone(dit * 3, true); writeTone(dit, false) }
@@ -160,16 +167,21 @@ class ToneGeneratorController(
                     }
                 }
             } finally {
-                _running.value = false
+                if (generation.get() == myGen) _running.value = false
                 runCatching { track?.stop(); track?.release() }
             }
         }, "halfclubrf-$toolId").apply { start() }
     }
 
     override fun stop() {
+        generation.incrementAndGet()
         _running.value = false
-        worker?.interrupt()
+        val old = worker
         worker = null
+        if (old != null && old !== Thread.currentThread()) {
+            old.interrupt()
+            runCatching { old.join(250L) }
+        }
     }
 }
 

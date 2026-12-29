@@ -183,9 +183,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun updateSettings(transform: (SdrSettings) -> SdrSettings) {
         viewModelScope.launch {
-            val before = settings.value
+            val before = prefs.settings.first()
             prefs.update(transform)
-            val after = settings.value
+            val after = prefs.settings.first()
             val rf = hackRf
             if (rf != null) {
                 withContext(Dispatchers.IO) {
@@ -269,6 +269,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun startStream() {
         if (streamJob?.isActive == true) return
+        if (!_recordingState.value.recording) {
+            registry.acquireRadio("spectrum")
+        }
         val s = settings.value
         val rf = hackRf
         dsp.clearRing()

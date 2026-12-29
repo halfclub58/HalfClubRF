@@ -1,21 +1,40 @@
 # HalfClubRF
 
-No-root Android SDR app over USB-C/OTG (HackRF One first), built with C++20/NDK + Kotlin/Jetpack Compose.
+No-root Android SDR suite over USB-C/OTG (HackRF One / Jawbreaker / rad1o first; VID/PID filters ready for Airspy, PlutoSDR, and RTL-SDR). Built with Kotlin, Jetpack Compose (Material 3), and a C++20/NDK DSP core (16 KB page aligned).
 
-## v0.1 Supports
-- **USB OTG Architecture:** No-root Android USB Host API with 16 x 131 KB async buffer ring (HackRF One/Jawbreaker/rad1o, plus Airspy/PlutoSDR/RTL-SDR VID/PID auto-attach filters)
-- **Native DSP Engine:** C++20/NDK (`arm64-v8a`, `armeabi-v7a`, `x86_64`, 16 KB page aligned) with 8 MB lock-free SPSC ring buffer, radix-2 FFT, Blackman-Harris window, and `O(N)` histogram noise-floor estimate
-- **Spectrum & Waterfall UI:** Jetpack Compose + Material 3 with AMOLED Black, Red Night-Vision, Dark, Light, and Dynamic themes; Turbo/Viridis/Magma/Classic/Night-Red colormaps; dB grid, frequency ruler, peak hold, continuous pinch-zoom/pan, VFO keypad
-- **IQ Recording & Formats:** Native `.cs8` and PortaPack `.C16` recording with automatic `.TXT` sidecar and SigMF v1.2.0 `.sigmf-meta` JSON; PortaPack `/FREQMAN/*.TXT` bank manager (add/delete/tune/import/export)
-- **Offline Utilities & Registry:** Antenna length calculator, persistent DataStore radio calibration (gain, PPM, converter offset, bias-tee, ITU region), typed `SdrToolController` lifecycle registry
-- **Demo Mode:** Synthetic RF test-IQ generator works without hardware attached
-- **Tests:** 12/12 unit tests passing (`FrequencyMathTest`, `FreqmanParserTest`, `SigMfWriterTest`, `ToolRegistryLifecycleTest`)
+## Status Summary
 
-## Docs
-- `docs/PORTING_PLAN.md` — 4-batch porting plan for the 150-app PortaPack Mayhem parity matrix
-- Master Blueprint & parity matrix maintained in workspace `../docs/MASTER_BLUEPRINT.md`
+**`100 / 101` catalog entries active** (`rtl_tcp` network SDR planned for v2.0):
 
-## Build
+| Group | Active | Details |
+| --- | --- | --- |
+| Core v0.1 | 5 | Spectrum & Waterfall, IQ Capture, FREQMAN, Antenna Calc, Radio Settings |
+| Batch A — Offline Utilities | 16 | File Manager + Share Sheet, IQ Trim, WAV Viewer, Notepad, Playlist Editor, OOK/`.sub` Editor, Audio Test, Metronome, Morse Practice, 5-band EQ, Password Gen, RF Calc, Field Calendar, Stopwatch, Bubble Level |
+| Batch B — RX Decoders | 43 | Audio/Analog/RDS, ADS-B/EHS, AIS, ACARS/VDL2, APRS/AFSK/KISS, POCSAG/FLEX/Two-Tone, Radiosonde/Horus, BLE/OpenDroneID, Sub-GHz/ProtoView/Weather/TPMS/Keyfob (RX), ERT/wM-Bus/Sigfox, nRF24/ANT+/Wi-Fi, FT8/WSPR/RTTY/WEFAX/CW, SSTV/LRPT/NOAA/DAB+/EPIRB/SCA/VOR |
+| Batch C — Capture/Recon/Analysis | 12 | IQ Replay/Playlist, Looking Glass, Recon, Band Search, Scanner, Signal Hunter, Foxhunt, RF Detector, Time Sink, Freq Hopper, Wardrive (WiGLE CSV), Remote Control Bridge |
+| Batch D — TX & Specialized RX | 24 | 13 band/callsign-gated dry-run TX modules (`ui_mictx`, `aprs_tx`, `sstvtx`, `siggen`, `morse_tx`, `morseradiotx`, `rtty_tx`, `waterfall_designer`, `soundboard`, `mdc_tx`, `two_tone_pager`, `ui_encoders`, `flippertx`) + 11 passive specialized RX monitors (`tetra_rx`, `iridium_rx`, `gsm_rx`, `umts_rx`, `lte_rx`, `nr_rx`, `fpv_rx`, `fpv_detect`, `analogtv`, `tempest_rx`, `subghz_chat`) |
+
+## Working Now
+
+- **Native C++20/NDK engine:** Lock-free SPSC ring buffer, FFT + noise floor/peak stats, synthetic demo IQ generator, and `.cs8` / PortaPack `.C16` IQ recorder with `.TXT` + SigMF `.sigmf-meta` sidecars.
+- **UI & Field Themes:** Dynamic Color, AMOLED Black, Red Night-Vision, Turbo/Viridis/Magma colormaps, pinch-zoom/pan spectrum & waterfall, DataStore-persisted tuning/gain/PPM/bias-tee settings.
+- **Offline Utilities & Storage:** All 21 Utilities entries, `/FREQMAN/*.TXT` import/export, WiGLE CSV v1.4 export, Flipper `.sub` parser/editor, Android Share Sheet via `FileProvider`.
+- **Decoders, Scanners & Dry-Run TX:** Frame parsers, CRCs/BCH/FEC helpers, controller lifecycles (`ToolRegistry`), replay-to-decoder feed, sweep stitching, beacon/baseband preview builders with strict `TxBandGuard` ham/ISM + callsign gating.
+- **Automated Verification:** 39 JVM unit tests passing (0 failed, 0 skipped).
+
+## Needs Real HackRF Hardware / Next Steps
+
+- **Live USB OTG streaming:** High-depth async `UsbRequest` driver (`16 x 128 KB`) is implemented for HackRF One/Jawbreaker/rad1o, but end-to-end sample-rate stability, USB reconnect, and gain/bias-tee control require testing on physical hardware.
+- **Live RF demodulation & audio:** Batch B/D decoders currently process framed bytes, synthetic demo packets, or offline replay chunks; full live IQ-to-audio (`AudioTrack`) and continuous RF symbol-sync pipelines (e.g., WFM/NFM/SSB audio, live ADS-B/AIS/POCSAG/FT8/LRPT) need field capture tuning.
+- **Live TX output:** All 13 Batch D TX modules intentionally operate in **dry-run baseband preview mode** only; hardware TX path (`epOut`) is not armed.
+- **Multi-SDR & Network backends:** Airspy, PlutoSDR, RTL-SDR USB drivers, and `rtl_tcp` / SpyServer (`v2.0`) are not yet implemented.
+- **HackRF Pro VID/PID:** Verify exact USB descriptor on physical HackRF Pro hardware if distinct from `1d50:6089`.
+
+## Build & Test
+
 ```bash
 ./gradlew :app:assembleDebug :app:testDebugUnitTest
 ```
+
+- Debug APK output: `app/build/outputs/apk/debug/app-debug.apk`
+- Requirements: Android SDK 35, NDK `27.2.12479018`, CMake `3.22.1`, JDK 21, `minSdk 31`.

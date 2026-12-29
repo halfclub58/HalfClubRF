@@ -188,7 +188,7 @@ fun UtilitiesScreen(vm: MainViewModel) {
         } else {
             Text("Utilities & Offline Tools (${utilEntries.size})", style = MaterialTheme.typography.titleLarge)
             Text(
-                "All 16 Batch A Mayhem utilities + FREQMAN & Antenna Calculator — zero live RF required.",
+                "Offline utilities, FREQMAN, Time Sink, Wardrive & Remote — zero live RF required.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = cs.onSurfaceVariant,
             )
