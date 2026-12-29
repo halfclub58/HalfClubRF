@@ -80,8 +80,15 @@ object SdrDeviceCatalog {
         val vid = device.vendorId
         val pid = device.productId
         return when {
-            vid == HACKRF_VID && pid in HACKRF_PIDS ->
-                DetectedSdr(HACKRF_PIDS.getValue(pid), RadioFamily.HackRf, device)
+            vid == HACKRF_VID && pid in HACKRF_PIDS -> {
+                val baseName = HACKRF_PIDS.getValue(pid)
+                val label = if (pid == 0x6089 && device.productName?.contains("Pro", ignoreCase = true) == true) {
+                    "HackRF Pro"
+                } else {
+                    baseName
+                }
+                DetectedSdr(label, RadioFamily.HackRf, device)
+            }
             vid == HACKRF_VID && pid == AIRSPY_PID ->
                 DetectedSdr(device.productName ?: "Airspy", RadioFamily.Airspy, device)
             vid == PLUTO_VID && pid == PLUTO_PID ->
@@ -94,7 +101,7 @@ object SdrDeviceCatalog {
 }
 
 /**
- * High-depth async USB driver for HackRF One / Jawbreaker / rad1o.
+ * High-depth async USB driver for HackRF One / HackRF Pro / Jawbreaker / rad1o.
  * Improvements over reference implementations:
  *  - Claims interface once on open (not per control transfer like hackrf_android).
  *  - 16 x 131 KB direct ByteBuffer USB requests (~2 MB in flight, 4x deeper than All-Radio-Tools).
@@ -108,14 +115,22 @@ class HackRfDevice private constructor(
     private val epOut: UsbEndpoint?,
 ) {
     @Volatile private var streaming = false
+    @Volatile private var closed = false
     private var rxThread: Thread? = null
 
-    private fun controlOut(request: Int, value: Int, index: Int, data: ByteArray? = null): Boolean =
-        conn.controlTransfer(TYPE_OUT, request, value, index, data, data?.size ?: 0, CTRL_TIMEOUT_MS) >= (data?.size ?: 0)
+    private fun controlOut(request: Int, value: Int, index: Int, data: ByteArray? = null): Boolean {
+        if (closed) return false
+        return runCatching {
+            conn.controlTransfer(TYPE_OUT, request, value, index, data, data?.size ?: 0, CTRL_TIMEOUT_MS) >= (data?.size ?: 0)
+        }.getOrDefault(false)
+    }
 
     private fun controlIn(request: Int, value: Int, index: Int, length: Int): ByteArray? {
+        if (closed) return null
         val buf = ByteArray(length)
-        val n = conn.controlTransfer(TYPE_IN, request, value, index, buf, length, CTRL_TIMEOUT_MS)
+        val n = runCatching {
+            conn.controlTransfer(TYPE_IN, request, value, index, buf, length, CTRL_TIMEOUT_MS)
+        }.getOrDefault(-1)
         return if (n < 0) null else buf.copyOf(n)
     }
 
@@ -156,6 +171,10 @@ class HackRfDevice private constructor(
     fun canTransmit(): Boolean = epOut != null
 
     fun startRx(onChunk: (ByteArray, Int) -> Unit, onError: (String) -> Unit): Boolean {
+        if (closed) {
+            onError("USB device is closed")
+            return false
+        }
         if (streaming) return true
         if (!controlOut(REQ_SET_TRANSCEIVER_MODE, MODE_RECEIVE, 0)) {
             onError("HackRF rejected RX mode")
@@ -240,14 +259,21 @@ class HackRfDevice private constructor(
 
     fun stopRx() {
         streaming = false
-        runCatching { rxThread?.join(1500L) }
+        val t = rxThread
         rxThread = null
-        runCatching { controlOut(REQ_SET_TRANSCEIVER_MODE, MODE_OFF, 0) }
+        if (t != null && t !== Thread.currentThread()) {
+            runCatching { t.join(1500L) }
+        }
+        if (!closed) {
+            runCatching { controlOut(REQ_SET_TRANSCEIVER_MODE, MODE_OFF, 0) }
+        }
     }
 
     fun close() {
+        if (closed) return
         stopRx()
         runCatching { setBiasTee(false) }
+        closed = true
         runCatching { conn.releaseInterface(iface) }
         runCatching { conn.close() }
     }
@@ -342,6 +368,12 @@ class UsbRepository(private val context: Context) {
         val action = "${context.packageName}.USB_PERMISSION"
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(c: Context, intent: Intent) {
+                val target = androidx.core.content.IntentCompat.getParcelableExtra(
+                    intent,
+                    UsbManager.EXTRA_DEVICE,
+                    UsbDevice::class.java,
+                )
+                if (target != null && target.deviceName != radio.device.deviceName) return
                 runCatching { context.unregisterReceiver(this) }
                 if (cont.isActive) {
                     cont.resume(intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false))
@@ -351,11 +383,16 @@ class UsbRepository(private val context: Context) {
         ContextCompat.registerReceiver(context, receiver, IntentFilter(action), ContextCompat.RECEIVER_NOT_EXPORTED)
         val pi = PendingIntent.getBroadcast(
             context,
-            1001,
+            radio.device.deviceId,
             Intent(action).setPackage(context.packageName),
             PendingIntent.FLAG_MUTABLE,
         )
-        m.requestPermission(radio.device, pi)
+        runCatching {
+            m.requestPermission(radio.device, pi)
+        }.onFailure {
+            runCatching { context.unregisterReceiver(receiver) }
+            if (cont.isActive) cont.resume(false)
+        }
         cont.invokeOnCancellation { runCatching { context.unregisterReceiver(receiver) } }
     }
 

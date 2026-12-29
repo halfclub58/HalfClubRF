@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- USB auto-attach filter: HackRF family, Airspy, PlutoSDR, and common RTL-SDR (librtlsdr) VID/PIDs (decimal). -->
 <resources>
-    <!-- HackRF One (1d50:6089), Jawbreaker (1d50:604b), rad1o (1d50:cc15) -->
+    <!-- HackRF One / HackRF Pro (1d50:6089), Jawbreaker (1d50:604b), rad1o (1d50:cc15) -->
     <usb-device vendor-id="7504" product-id="24713" />
     <usb-device vendor-id="7504" product-id="24651" />
     <usb-device vendor-id="7504" product-id="52245" />

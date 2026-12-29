@@ -159,8 +159,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             usbRepo.detectedRadio.collect { radio ->
                 _detected.value = radio
                 if (radio == null) {
+                    stopStreamInternal()
                     registry.stopAll()
                     closeHackRf()
+                    dsp.clearRing()
                     _usbState.value = UsbSessionState.Detached
                 } else if (hackRf == null) {
                     _usbState.value = UsbSessionState.Attached(radio, usbRepo.hasPermission(radio))

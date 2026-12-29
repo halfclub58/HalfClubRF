@@ -34,7 +34,10 @@ object IqTrimmer {
         endSample: Long,
         metadata: CaptureMetadata? = null,
     ): TrimResult {
-        val bps = format.bytesPerSample.toLong()
+        if (!input.exists() || !input.isFile) {
+            return TrimResult(output, 0L, 0L)
+        }
+        val bps = format.bytesPerSample.toLong().coerceAtLeast(1L)
         val total = sampleCount(input.length(), format)
         val lo = startSample.coerceIn(0L, total)
         val hi = endSample.coerceIn(lo, total)
@@ -91,7 +94,7 @@ object WavParser {
             val id = String(bytes, offset, 4, Charsets.US_ASCII)
             val size = bb.getInt(offset + 4)
             val payload = offset + 8
-            if (size < 0 || payload > bytes.size) break
+            if (size < 0 || size > bytes.size - payload) break
             when (id) {
                 "fmt " -> if (size >= 16 && payload + 16 <= bytes.size) {
                     channels = bb.getShort(payload + 2).toInt() and 0xFFFF
@@ -104,7 +107,9 @@ object WavParser {
                     break
                 }
             }
-            offset = payload + size + (size and 1)
+            val next = payload + size + (size and 1)
+            if (next <= offset) break
+            offset = next
         }
         if (dataOffset < 0 || sampleRate <= 0 || channels <= 0) return null
         val bytesPerSample = (bitsPerSample / 8).coerceAtLeast(1)
@@ -216,7 +221,13 @@ object OokSubParser {
                 "Frequency" -> freq = value.toLongOrNull() ?: freq
                 "Preset" -> preset = value
                 "Protocol" -> protocol = value
-                "RAW_Data" -> value.split(Regex("\\s+")).mapNotNullTo(timings) { it.toIntOrNull() }
+                "RAW_Data" -> {
+                    if (timings.size < 100_000) {
+                        value.split(Regex("\\s+")).forEach { tok ->
+                            if (timings.size < 100_000) tok.toIntOrNull()?.let { timings.add(it) }
+                        }
+                    }
+                }
             }
         }
         return OokSubFile(filetype, version, freq, preset, protocol, timings)

@@ -84,9 +84,15 @@ fun ReplayPlaylistScreen(vm: MainViewModel, onBack: () -> Unit) {
     val items by ctrl.items.collectAsStateWithLifecycle()
     val status by ctrl.status.collectAsStateWithLifecycle()
     val bytesFed by ctrl.bytesFed.collectAsStateWithLifecycle()
+    val running by ctrl.isRunning.collectAsStateWithLifecycle()
+    val mode by ctrl.demodMode.collectAsStateWithLifecycle()
     val captures by vm.captures.collectAsStateWithLifecycle()
-    var targetRxId by remember { mutableStateOf("adsbrx") }
+    var targetRxId by remember { mutableStateOf("analog_audio") }
     val cs = MaterialTheme.colorScheme
+
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        onDispose { ctrl.stop() }
+    }
 
     Column(
         modifier = Modifier
@@ -96,19 +102,24 @@ fun ReplayPlaylistScreen(vm: MainViewModel, onBack: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) {
+            IconButton(onClick = { ctrl.stop(); onBack() }) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
             }
-            Text("IQ Replay / Playlist", style = MaterialTheme.typography.titleLarge, color = cs.primary)
+            Text("IQ Replay / Audio Demod", style = MaterialTheme.typography.titleLarge, color = cs.primary)
         }
         Card(colors = CardDefaults.cardColors(containerColor = cs.surfaceContainerLow)) {
             Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("Status: $status", fontFamily = FontFamily.Monospace)
                 Text("Total Fed: $bytesFed bytes • Playlist items: ${items.size}", style = MaterialTheme.typography.bodySmall)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    AudioDemodMode.entries.forEach { m ->
+                        FilterChip(selected = mode == m, onClick = { ctrl.setDemodMode(m) }, label = { Text(m.label) })
+                    }
+                }
                 OutlinedTextField(
                     value = targetRxId,
                     onValueChange = { targetRxId = it },
-                    label = { Text("Target RX decoder ID (e.g., adsbrx, tpmsrx)") },
+                    label = { Text("Target RX decoder ID (Batch B/D)") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -123,8 +134,16 @@ fun ReplayPlaylistScreen(vm: MainViewModel, onBack: () -> Unit) {
                                 captures.map { PlaylistReplayItem(it.file.absolutePath, vm.settings.value.centerFreqHz, vm.settings.value.sampleRateHz, 1) },
                             )
                         }
-                    }) { Text("Load .ppl / Captures") }
-                    OutlinedButton(onClick = { ctrl.reset() }) { Text("Reset") }
+                    }) { Text("Load .ppl") }
+                    OutlinedButton(onClick = {
+                        val demo = File(vm.capturesDir, "DEMO_FM_TONE.cs8")
+                        demo.writeBytes(IqAudioDemodulator.generateFmToneCs8())
+                        vm.refreshCaptures()
+                        ctrl.recordReplayBytes(demo.length(), "DEMO_FM_TONE.cs8")
+                    }) { Text("Gen Demo") }
+                    OutlinedButton(onClick = { if (running) ctrl.stop() else ctrl.reset() }) {
+                        Text(if (running) "Stop" else "Reset")
+                    }
                 }
             }
         }
@@ -132,20 +151,32 @@ fun ReplayPlaylistScreen(vm: MainViewModel, onBack: () -> Unit) {
             Card(colors = CardDefaults.cardColors(containerColor = cs.surfaceContainer)) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(10.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(cap.file.name, style = MaterialTheme.typography.labelLarge)
                         Text("${cap.bytes / 1024} KB", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
                     }
-                    Button(onClick = {
+                    OutlinedButton(onClick = {
                         val rx = vm.rxControllers[targetRxId]
+                        val specRx = vm.batchDRxControllers[targetRxId]
                         val fed = IqReplayEngine.replayFileChunks(cap.file) { chunk ->
                             rx?.feedBytes(chunk, vm.settings.value.centerFreqHz)
+                            specRx?.emitSampleEvent()
                         }
-                        ctrl.recordReplayBytes(fed, rx?.toolId ?: "stats-only")
+                        ctrl.recordReplayBytes(fed, rx?.toolId ?: specRx?.toolId ?: "stats-only")
                     }) { Text("Feed") }
+                    Button(onClick = {
+                        val rx = vm.rxControllers[targetRxId]
+                        vm.registry.acquireRadio(ctrl.toolId)
+                        ctrl.startAudioReplay(
+                            file = cap.file,
+                            sampleRateHz = vm.settings.value.sampleRateHz,
+                            targetLabel = rx?.toolId ?: mode.label,
+                            onChunk = { chunk -> rx?.feedBytes(chunk, vm.settings.value.centerFreqHz) },
+                        )
+                    }) { Text("Audio") }
                 }
             }
         }

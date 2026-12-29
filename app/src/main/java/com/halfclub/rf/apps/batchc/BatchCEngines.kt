@@ -69,19 +69,22 @@ object IqReplayEngine {
 
     /** Streams a capture file in bounded chunks into [onChunk], returning total bytes read. */
     fun replayFileChunks(file: File, chunkSize: Int = 16_384, maxBytes: Long = 2_097_152L, onChunk: (ByteArray) -> Unit): Long {
-        if (!file.exists() || !file.isFile) return 0L
+        if (!file.exists() || !file.isFile || file.length() <= 0L || chunkSize <= 0 || maxBytes <= 0L) return 0L
         var total = 0L
-        val buf = ByteArray(chunkSize)
-        file.inputStream().use { input ->
-            while (total < maxBytes) {
-                val n = input.read(buf)
-                if (n <= 0) break
-                val slice = if (n == buf.size) buf.copyOf() else buf.copyOfRange(0, n)
-                onChunk(slice)
-                total += n
+        val buf = ByteArray(chunkSize.coerceAtLeast(64))
+        return runCatching {
+            file.inputStream().use { input ->
+                while (total < maxBytes) {
+                    val toRead = minOf(buf.size.toLong(), maxBytes - total).toInt()
+                    val n = input.read(buf, 0, toRead)
+                    if (n <= 0) break
+                    val slice = if (n == buf.size) buf.copyOf() else buf.copyOfRange(0, n)
+                    onChunk(slice)
+                    total += n
+                }
             }
-        }
-        return total
+            total
+        }.getOrDefault(total)
     }
 }
 
@@ -95,8 +98,17 @@ class IqReplayController : BaseBatchCController("ui_playlist", "IQ Replay / Play
     private val _bytesFed = MutableStateFlow(0L)
     val bytesFed: StateFlow<Long> = _bytesFed.asStateFlow()
 
+    private val _demodMode = MutableStateFlow(AudioDemodMode.NFM)
+    val demodMode: StateFlow<AudioDemodMode> = _demodMode.asStateFlow()
+
+    private val player = OfflineIqAudioPlayer()
+
     fun setItems(list: List<PlaylistReplayItem>) {
         _items.value = list
+    }
+
+    fun setDemodMode(mode: AudioDemodMode) {
+        _demodMode.value = mode
     }
 
     fun recordReplayBytes(bytes: Long, targetLabel: String) {
@@ -104,7 +116,41 @@ class IqReplayController : BaseBatchCController("ui_playlist", "IQ Replay / Play
         _status.value = "Fed $bytes B -> $targetLabel"
     }
 
+    fun startAudioReplay(
+        file: File,
+        sampleRateHz: Int,
+        targetLabel: String,
+        onChunk: (ByteArray) -> Unit,
+    ) {
+        val fmt = if (file.extension.equals("C16", true)) {
+            com.halfclub.rf.core.model.CaptureFormat.C16
+        } else {
+            com.halfclub.rf.core.model.CaptureFormat.CS8
+        }
+        _running.value = true
+        _status.value = "Playing ${file.name} (${_demodMode.value.label}) -> $targetLabel"
+        player.start(
+            file = file,
+            format = fmt,
+            mode = _demodMode.value,
+            inputRateHz = sampleRateHz,
+            onChunk = onChunk,
+            onProgress = { total -> _bytesFed.value = total },
+            onStopped = {
+                _running.value = false
+                _status.value = "Stopped (${file.name})"
+            },
+        )
+    }
+
+    override fun stop() {
+        player.stop()
+        super.stop()
+        _status.value = "Stopped"
+    }
+
     fun reset() {
+        stop()
         _bytesFed.value = 0L
         _status.value = "Idle"
     }
