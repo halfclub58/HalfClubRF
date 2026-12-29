@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <files-path name="captures" path="captures/" />
+    <files-path name="freqman" path="freqman/" />
+    <files-path name="notes" path="notes/" />
+    <files-path name="playlists" path="playlists/" />
+    <files-path name="subghz" path="subghz/" />
+    <files-path name="audio" path="audio/" />
+</paths>

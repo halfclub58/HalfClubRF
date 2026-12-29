@@ -100,8 +100,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private var recordingFile: File? = null
     private var recordingMeta: CaptureMetadata? = null
 
-    private val capturesDir: File = File(app.filesDir, "captures").apply { mkdirs() }
-    private val freqmanDir: File = File(app.filesDir, "freqman").apply { mkdirs() }
+    val appFilesDir: File = app.filesDir
+    val capturesDir: File = File(app.filesDir, "captures").apply { mkdirs() }
+    val freqmanDir: File = File(app.filesDir, "freqman").apply { mkdirs() }
+    val notesDir: File = File(app.filesDir, "notes").apply { mkdirs() }
+    val playlistsDir: File = File(app.filesDir, "playlists").apply { mkdirs() }
+    val subDir: File = File(app.filesDir, "subghz").apply { mkdirs() }
+    val audioDir: File = File(app.filesDir, "audio").apply { mkdirs() }
+
+    val audioTestController = com.halfclub.rf.apps.utilities.ToneGeneratorController("audio_test", "Audio Test Gen")
+    val metronomeController = com.halfclub.rf.apps.utilities.ToneGeneratorController("metronome", "Metronome")
+    val morseController = com.halfclub.rf.apps.utilities.ToneGeneratorController("morse_practice", "Morse Practice")
 
     private val spectrumController = object : SdrToolController {
         override val toolId = "spectrum"
@@ -126,6 +135,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     init {
         registry.register(spectrumController)
         registry.register(captureController)
+        registry.register(audioTestController)
+        registry.register(metronomeController)
+        registry.register(morseController)
         loadFreqman()
         refreshCaptures()
 

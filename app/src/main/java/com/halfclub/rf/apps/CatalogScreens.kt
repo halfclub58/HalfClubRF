@@ -14,6 +14,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.AlertDialog
@@ -42,6 +43,21 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.halfclub.rf.MainViewModel
+import com.halfclub.rf.apps.utilities.AudioTestScreen
+import com.halfclub.rf.apps.utilities.BubbleLevelScreen
+import com.halfclub.rf.apps.utilities.CalendarLogScreen
+import com.halfclub.rf.apps.utilities.EqScreen
+import com.halfclub.rf.apps.utilities.FileManagerScreen
+import com.halfclub.rf.apps.utilities.IqTrimScreen
+import com.halfclub.rf.apps.utilities.MetronomeScreen
+import com.halfclub.rf.apps.utilities.MorsePracticeScreen
+import com.halfclub.rf.apps.utilities.NotepadScreen
+import com.halfclub.rf.apps.utilities.OokEditorScreen
+import com.halfclub.rf.apps.utilities.PasswordGenScreen
+import com.halfclub.rf.apps.utilities.PlaylistEditorScreen
+import com.halfclub.rf.apps.utilities.RfCalculatorScreen
+import com.halfclub.rf.apps.utilities.StopwatchScreen
+import com.halfclub.rf.apps.utilities.WavViewerScreen
 import com.halfclub.rf.core.model.FrequencyMath
 import com.halfclub.rf.core.registry.MayhemAppEntry
 import com.halfclub.rf.core.registry.ToolCategory
@@ -123,53 +139,95 @@ private fun AppCatalogCard(app: MayhemAppEntry, onClick: () -> Unit) {
 @Composable
 fun UtilitiesScreen(vm: MainViewModel) {
     val cs = MaterialTheme.colorScheme
-    val entries by vm.freqmanEntries.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
+    var activeToolId by remember { mutableStateOf<String?>(null) }
 
-    var showAddDialog by remember { mutableStateOf(false) }
-    var showExportDialog by remember { mutableStateOf(false) }
-    var antFreqMhz by remember { mutableStateOf("%.3f".format(java.util.Locale.US, settings.centerFreqHz / 1e6)) }
-    val antHz = ((antFreqMhz.replace(',', '.').toDoubleOrNull() ?: 433.92) * 1e6).toLong()
+    val utilEntries = remember {
+        ToolRegistry.MayhemCatalog.filter { it.category == ToolCategory.Utilities }
+    }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text("Utilities & PortaPack Banks", style = MaterialTheme.typography.titleLarge)
-
-        // Antenna length calculator (Mayhem antenna_length parity)
-        Card(colors = CardDefaults.cardColors(containerColor = cs.surfaceContainerLow)) {
-            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Antenna Length Calculator", style = MaterialTheme.typography.titleMedium)
-                OutlinedTextField(
-                    value = antFreqMhz,
-                    onValueChange = { antFreqMhz = it },
-                    label = { Text("Frequency (MHz)") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Text(
-                    "λ Full Wave: ${"%.1f".format(FrequencyMath.wavelengthMeters(antHz) * 100)} cm",
-                    style = MaterialTheme.typography.labelMedium,
-                )
-                Text(
-                    "¼λ Monopole (VF 0.95): ${"%.1f".format(FrequencyMath.quarterWaveMeters(antHz) * 100)} cm",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = cs.primary,
-                )
-                Text(
-                    "½λ Dipole Total (VF 0.95): ${"%.1f".format(FrequencyMath.halfWaveDipoleMeters(antHz) * 100)} cm",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = cs.primary,
-                )
+        val current = activeToolId
+        if (current != null) {
+            val title = utilEntries.firstOrNull { it.id == current }?.name ?: current
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = { activeToolId = null }) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                }
+                Text(title, style = MaterialTheme.typography.titleLarge, color = cs.primary)
+            }
+            when (current) {
+                "fileman", "fileshare" -> FileManagerScreen(vm.appFilesDir) { activeToolId = null }
+                "iq_trim" -> IqTrimScreen(vm.capturesDir, settings.centerFreqHz, settings.sampleRateHz) { vm.refreshCaptures() }
+                "wav_view" -> WavViewerScreen(vm.audioDir)
+                "notepad" -> NotepadScreen(vm.notesDir)
+                "playlist_editor" -> PlaylistEditorScreen(vm.playlistsDir, vm.capturesDir, settings.centerFreqHz)
+                "ook_editor" -> OokEditorScreen(vm.subDir)
+                "audio_test" -> AudioTestScreen(vm.audioTestController)
+                "metronome" -> MetronomeScreen(vm.metronomeController)
+                "morse_practice" -> MorsePracticeScreen(vm.morseController)
+                "gfxeq" -> EqScreen()
+                "random_password" -> PasswordGenScreen()
+                "calculator" -> RfCalculatorScreen()
+                "calendar" -> CalendarLogScreen(vm.notesDir)
+                "stopwatch" -> StopwatchScreen()
+                "level" -> BubbleLevelScreen()
+                "freqman" -> FreqmanPanel(vm)
+                "antenna_calc" -> AntennaCalcPanel(settings.centerFreqHz)
+                else -> Text("Module not found")
+            }
+        } else {
+            Text("Utilities & Offline Tools (${utilEntries.size})", style = MaterialTheme.typography.titleLarge)
+            Text(
+                "All 16 Batch A Mayhem utilities + FREQMAN & Antenna Calculator — zero live RF required.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = cs.onSurfaceVariant,
+            )
+            utilEntries.forEach { app ->
+                AppCatalogCard(app = app, onClick = { activeToolId = app.id })
             }
         }
+    }
+}
 
-        // PortaPack /FREQMAN/*.TXT bank manager
+@Composable
+private fun AntennaCalcPanel(defaultFreqHz: Long) {
+    val cs = MaterialTheme.colorScheme
+    var antFreqMhz by remember { mutableStateOf("%.3f".format(java.util.Locale.US, defaultFreqHz / 1e6)) }
+    val antHz = ((antFreqMhz.replace(',', '.').toDoubleOrNull() ?: 433.92) * 1e6).toLong()
+
+    Card(colors = CardDefaults.cardColors(containerColor = cs.surfaceContainerLow)) {
+        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            OutlinedTextField(
+                value = antFreqMhz,
+                onValueChange = { antFreqMhz = it },
+                label = { Text("Frequency (MHz)") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Text("λ Full Wave: ${"%.1f".format(FrequencyMath.wavelengthMeters(antHz) * 100)} cm", style = MaterialTheme.typography.labelMedium)
+            Text("¼λ Monopole (VF 0.95): ${"%.1f".format(FrequencyMath.quarterWaveMeters(antHz) * 100)} cm", style = MaterialTheme.typography.labelMedium, color = cs.primary)
+            Text("½λ Dipole Total (VF 0.95): ${"%.1f".format(FrequencyMath.halfWaveDipoleMeters(antHz) * 100)} cm", style = MaterialTheme.typography.labelMedium, color = cs.primary)
+        }
+    }
+}
+
+@Composable
+private fun FreqmanPanel(vm: MainViewModel) {
+    val cs = MaterialTheme.colorScheme
+    val entries by vm.freqmanEntries.collectAsStateWithLifecycle()
+    val settings by vm.settings.collectAsStateWithLifecycle()
+    var showAddDialog by remember { mutableStateOf(false) }
+    var showExportDialog by remember { mutableStateOf(false) }
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -184,7 +242,6 @@ fun UtilitiesScreen(vm: MainViewModel) {
                 }
             }
         }
-
         entries.forEach { entry ->
             Card(colors = CardDefaults.cardColors(containerColor = cs.surfaceContainer)) {
                 Row(
@@ -220,11 +277,6 @@ fun UtilitiesScreen(vm: MainViewModel) {
                 }
             }
         }
-
-        // Upcoming utility entries
-        Text("Upcoming Utilities", style = MaterialTheme.typography.titleMedium)
-        ToolRegistry.MayhemCatalog.filter { it.category == ToolCategory.Utilities && it.milestone != ToolMilestone.ActiveV01 }
-            .forEach { app -> AppCatalogCard(app = app, onClick = {}) }
     }
 
     if (showAddDialog) {
@@ -248,9 +300,7 @@ fun UtilitiesScreen(vm: MainViewModel) {
             confirmButton = {
                 TextButton(onClick = {
                     val hz = ((freqText.replace(',', '.').toDoubleOrNull() ?: 0.0) * 1e6).toLong()
-                    if (hz > 0L) {
-                        vm.addFreqmanEntry(FreqmanEntry(FreqmanEntryType.Single, hz, modulation = mod, description = desc.ifBlank { "Saved" }))
-                    }
+                    if (hz > 0L) vm.addFreqmanEntry(FreqmanEntry(FreqmanEntryType.Single, hz, modulation = mod, description = desc.ifBlank { "Saved" }))
                     showAddDialog = false
                 }) { Text("Save") }
             },
@@ -262,22 +312,11 @@ fun UtilitiesScreen(vm: MainViewModel) {
         var txt by remember { mutableStateOf(vm.exportFreqmanText()) }
         AlertDialog(
             onDismissRequest = { showExportDialog = false },
-            title = { Text("PortaPack /FREQMAN/*.TXT") },
+            title = { Text("PortaPack FREQMAN .TXT") },
             text = {
-                OutlinedTextField(
-                    value = txt,
-                    onValueChange = { txt = it },
-                    label = { Text("Paste or edit Mayhem FREQMAN lines") },
-                    minLines = 6,
-                    maxLines = 12,
-                )
+                OutlinedTextField(value = txt, onValueChange = { txt = it }, label = { Text("Paste or edit Mayhem FREQMAN lines") }, minLines = 6, maxLines = 12)
             },
-            confirmButton = {
-                TextButton(onClick = {
-                    vm.importFreqmanText(txt)
-                    showExportDialog = false
-                }) { Text("Apply / Import") }
-            },
+            confirmButton = { TextButton(onClick = { vm.importFreqmanText(txt); showExportDialog = false }) { Text("Apply / Import") } },
             dismissButton = { TextButton(onClick = { showExportDialog = false }) { Text("Close") } },
         )
     }
