@@ -86,7 +86,7 @@ private fun HalfClubRoot(vm: MainViewModel) {
                     ToolCategory.Spectrum -> SpectrumScreen(vm)
                     ToolCategory.Capture -> CaptureScreen(vm)
                     ToolCategory.Rx -> RxHubScreen(vm)
-                    ToolCategory.Tx -> RoadmapCategoryScreen(ToolCategory.Tx)
+                    ToolCategory.Tx -> com.halfclub.rf.apps.batchd.TxHubScreen(vm)
                     ToolCategory.Utilities -> UtilitiesScreen(vm)
                     ToolCategory.Settings -> SettingsScreen(vm)
                 }

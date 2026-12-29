@@ -117,6 +117,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     val batchCControllers: Map<String, com.halfclub.rf.apps.batchc.BaseBatchCController> =
         com.halfclub.rf.apps.batchc.allBatchCControllers().associateBy { it.toolId }
+    val batchDTxControllers: Map<String, com.halfclub.rf.apps.batchd.AuthorizedTxController> =
+        com.halfclub.rf.apps.batchd.allBatchDTxControllers().associateBy { it.toolId }
+    val batchDRxControllers: Map<String, com.halfclub.rf.apps.batchd.SpecializedRxController> =
+        com.halfclub.rf.apps.batchd.allBatchDRxControllers().associateBy { it.toolId }
 
     private val spectrumController = object : SdrToolController {
         override val toolId = "spectrum"
@@ -146,6 +150,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         registry.register(morseController)
         rxControllers.values.forEach { registry.register(it) }
         batchCControllers.values.forEach { registry.register(it) }
+        batchDTxControllers.values.forEach { registry.register(it) }
+        batchDRxControllers.values.forEach { registry.register(it) }
         loadFreqman()
         refreshCaptures()
 

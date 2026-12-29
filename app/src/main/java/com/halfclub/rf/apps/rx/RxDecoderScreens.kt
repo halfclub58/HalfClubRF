@@ -97,12 +97,13 @@ fun allBatchBDecoders(): List<RxDecoder> = listOf(
 )
 
 private enum class RxFilter(val label: String, val ids: Set<String>?) {
-    All("All (43)", null),
+    All("All (54)", null),
     Audio("Audio", setOf("analog_audio", "fmradio", "rds_rx", "tuner", "dab_rx", "subcarrx")),
     AirMarine("Air/Marine", setOf("adsbrx", "ehs_rx", "ais_rx", "acars_rx", "vdl2_rx", "vor_rx", "epirb_rx")),
     PagerPacket("Packet/Pager", setOf("aprs_rx", "afsk_rx", "kiss_tnc", "pocsag_app", "flex_rx", "two_tone_rx", "ui_sonde", "horus_rx")),
     SubGhzBle("SubGHz/BLE", setOf("ui_btle_rx", "ble_rx_app", "odid_rx", "ui_subghzd", "protoview", "ui_weatherstation", "tpmsrx", "keyfob", "ert", "wmbus_rx", "ui_sigfrx")),
     HfSat("HF/Sat/2.4G", setOf("nrf_rx", "antplus_rx", "wifi_rx", "ft8_rx", "wspr_rx", "rtty_rx", "wefax_rx", "morse_radio", "sstvrx", "lrpt_rx", "noaaapt_rx")),
+    Specialized("Specialized (11)", setOf("tetra_rx", "iridium_rx", "gsm_rx", "umts_rx", "lte_rx", "nr_rx", "fpv_rx", "fpv_detect", "analogtv", "tempest_rx", "subghz_chat")),
 }
 
 @Composable
@@ -115,6 +116,15 @@ fun RxHubScreen(vm: MainViewModel) {
     if (activeController != null) {
         RxDecoderDetailScreen(
             controller = activeController,
+            vm = vm,
+            onBack = { activeId = null },
+        )
+        return
+    }
+    val activeSpecialized = activeId?.let { vm.batchDRxControllers[it] }
+    if (activeSpecialized != null) {
+        com.halfclub.rf.apps.batchd.BatchDRxScreen(
+            ctrl = activeSpecialized,
             vm = vm,
             onBack = { activeId = null },
         )
@@ -145,7 +155,7 @@ fun RxHubScreen(vm: MainViewModel) {
     ) {
         Text("RX Decoders", style = MaterialTheme.typography.titleLarge)
         Text(
-            "${vm.rxControllers.size} active Batch B decoders + passive roadmap entries.",
+            "${vm.rxControllers.size} Batch B + ${vm.batchDRxControllers.size} Batch D passive RX modules.",
             style = MaterialTheme.typography.bodyMedium,
             color = cs.onSurfaceVariant,
         )
@@ -176,11 +186,15 @@ fun RxHubScreen(vm: MainViewModel) {
         ) {
             items(filtered, key = { it.id }) { app ->
                 val controller = vm.rxControllers[app.id]
-                val running = controller?.isRunning?.collectAsStateWithLifecycle()?.value ?: false
+                val specController = vm.batchDRxControllers[app.id]
+                val running = controller?.isRunning?.collectAsStateWithLifecycle()?.value
+                    ?: specController?.isRunning?.collectAsStateWithLifecycle()?.value
+                    ?: false
+                val clickable = controller != null || specController != null
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable(enabled = controller != null) { activeId = app.id },
+                        .clickable(enabled = clickable) { activeId = app.id },
                     colors = CardDefaults.cardColors(containerColor = cs.surfaceContainerLow),
                 ) {
                     Row(
@@ -200,22 +214,25 @@ fun RxHubScreen(vm: MainViewModel) {
                                     fontFamily = FontFamily.Monospace,
                                     color = cs.primary,
                                 )
+                            } else if (specController != null) {
+                                Text(
+                                    "${FrequencyMath.formatMhz(specController.defaultFreqHz)} • Passive",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontFamily = FontFamily.Monospace,
+                                    color = cs.primary,
+                                )
                             }
                         }
                         Surface(
                             shape = RoundedCornerShape(8.dp),
                             color = when {
                                 running -> cs.primary
-                                controller != null -> cs.primaryContainer
+                                clickable -> cs.primaryContainer
                                 else -> cs.surfaceContainerHighest
                             },
                         ) {
                             Text(
-                                text = when {
-                                    running -> "LIVE"
-                                    controller != null -> app.milestone.badge
-                                    else -> app.milestone.badge
-                                },
+                                text = if (running) "LIVE" else app.milestone.badge,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = if (running) cs.onPrimary else cs.onPrimaryContainer,
