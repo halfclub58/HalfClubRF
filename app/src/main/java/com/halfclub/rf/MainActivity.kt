@@ -30,6 +30,7 @@ import com.halfclub.rf.apps.RoadmapCategoryScreen
 import com.halfclub.rf.apps.SettingsScreen
 import com.halfclub.rf.apps.SpectrumScreen
 import com.halfclub.rf.apps.UtilitiesScreen
+import com.halfclub.rf.apps.rx.RxHubScreen
 import com.halfclub.rf.core.registry.ToolCategory
 import com.halfclub.rf.core.ui.HalfClubTheme
 
@@ -84,7 +85,7 @@ private fun HalfClubRoot(vm: MainViewModel) {
                 when (selected) {
                     ToolCategory.Spectrum -> SpectrumScreen(vm)
                     ToolCategory.Capture -> CaptureScreen(vm)
-                    ToolCategory.Rx -> RoadmapCategoryScreen(ToolCategory.Rx)
+                    ToolCategory.Rx -> RxHubScreen(vm)
                     ToolCategory.Tx -> RoadmapCategoryScreen(ToolCategory.Tx)
                     ToolCategory.Utilities -> UtilitiesScreen(vm)
                     ToolCategory.Settings -> SettingsScreen(vm)
