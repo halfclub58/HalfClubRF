@@ -115,11 +115,16 @@ class ToolRegistry {
             MayhemAppEntry("level", "Bubble Level", ToolCategory.Utilities, "Accelerometer pitch/roll dish & mast level", ToolMilestone.ActiveV01, false),
             MayhemAppEntry("settings", "Radio Settings", ToolCategory.Settings, "HackRF gain, PPM, bias-tee, AMOLED & Night Red", ToolMilestone.ActiveV01, false),
 
-            // v1.0 Planned Core Flagship
-            MayhemAppEntry("looking_glass", "Looking Glass", ToolCategory.Spectrum, "HackRF hardware 20 MS/s sweep up to 6 GHz", ToolMilestone.PlannedV10),
-            MayhemAppEntry("recon", "Recon / Search", ToolCategory.Spectrum, "Scan FreqMan ranges & auto-record hits", ToolMilestone.PlannedV10),
-            MayhemAppEntry("scanner", "Channel Scanner", ToolCategory.Spectrum, "Bookmark scan list with squelch hold & priority", ToolMilestone.PlannedV10),
-            MayhemAppEntry("replay", "IQ Replay / Playlist", ToolCategory.Capture, "Offline decoder replay + authorized-band TX", ToolMilestone.PlannedV10),
+            // Batch C Active Capture & Spectrum Tools
+            MayhemAppEntry("ui_looking_glass_app", "Looking Glass", ToolCategory.Spectrum, "HackRF hardware 20 MS/s sweep up to 6 GHz", ToolMilestone.ActiveV01),
+            MayhemAppEntry("ui_recon", "Recon / Search", ToolCategory.Spectrum, "Scan FreqMan ranges & auto-record hits", ToolMilestone.ActiveV01),
+            MayhemAppEntry("ui_search", "Band Search", ToolCategory.Spectrum, "Peak-triggered FFT SNR search & dedupe", ToolMilestone.ActiveV01),
+            MayhemAppEntry("scanner", "Channel Scanner", ToolCategory.Spectrum, "Bookmark scan list with squelch hold & priority", ToolMilestone.ActiveV01),
+            MayhemAppEntry("signal_hunter", "Signal Hunter", ToolCategory.Spectrum, "RSSI rolling avg & bearing estimator", ToolMilestone.ActiveV01),
+            MayhemAppEntry("foxhunt", "Foxhunt Tracker", ToolCategory.Spectrum, "Bearing logger & Geiger interval tracker", ToolMilestone.ActiveV01),
+            MayhemAppEntry("detector_rx", "RF Detector", ToolCategory.Spectrum, "Baseline-calibrated RF energy alert log", ToolMilestone.ActiveV01),
+            MayhemAppEntry("hopper", "Freq Hopper Monitor", ToolCategory.Spectrum, "Channel occupancy & hop-rate tracker", ToolMilestone.ActiveV01),
+            MayhemAppEntry("ui_playlist", "IQ Replay / Playlist", ToolCategory.Capture, "Offline .ppl/IQ replay feed to RX decoders", ToolMilestone.ActiveV01, false),
             // Batch B Active RX Decoders (43 apps)
             MayhemAppEntry("analog_audio", "Analog Audio RX", ToolCategory.Rx, "WFM stereo/NFM/AM/USB/LSB audio demod", ToolMilestone.ActiveV01),
             MayhemAppEntry("fmradio", "FM Radio", ToolCategory.Rx, "Broadcast WFM receiver with stereo pilot", ToolMilestone.ActiveV01),
@@ -170,7 +175,9 @@ class ToolRegistry {
             MayhemAppEntry("aprs_tx", "APRS TX", ToolCategory.Tx, "Amateur-band AX.25 position beacon TX", ToolMilestone.PlannedV10),
             MayhemAppEntry("sstv_tx", "SSTV TX", ToolCategory.Tx, "Amateur-band Robot36/Martin/Scottie image TX", ToolMilestone.PlannedV10),
             MayhemAppEntry("siggen", "Signal Generator", ToolCategory.Tx, "CW/tone/sweep bench generator (low power)", ToolMilestone.PlannedV10),
-            MayhemAppEntry("time_sink", "IQ Time Sink", ToolCategory.Utilities, "Real-time I/Q oscilloscope & constellation", ToolMilestone.PlannedV10),
+            MayhemAppEntry("time_sink", "IQ Time Sink", ToolCategory.Utilities, "Real-time I/Q oscilloscope & constellation", ToolMilestone.ActiveV01, false),
+            MayhemAppEntry("wardrivemap", "Wardrive Map", ToolCategory.Utilities, "Offline WiGLE CSV v1.4 logger & exporter", ToolMilestone.ActiveV01, false),
+            MayhemAppEntry("remote", "Remote Control Bridge", ToolCategory.Utilities, "Local text command router (FREQ/SR/PEAK)", ToolMilestone.ActiveV01, false),
             MayhemAppEntry("tetra_rx", "TETRA Signaling", ToolCategory.Rx, "380-470 MHz cell/call signaling (no voice)", ToolMilestone.PlannedV20),
             MayhemAppEntry("iridium_rx", "Iridium RX", ToolCategory.Rx, "1.6 GHz DQPSK burst / ring-alert decoder", ToolMilestone.PlannedV20),
             MayhemAppEntry("morse_tx", "Morse Keyer TX", ToolCategory.Tx, "Amateur-band CW keyer & beacon", ToolMilestone.PlannedV20),

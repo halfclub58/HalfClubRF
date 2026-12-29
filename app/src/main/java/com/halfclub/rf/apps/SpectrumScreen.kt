@@ -64,6 +64,25 @@ fun SpectrumScreen(vm: MainViewModel) {
     val cs = MaterialTheme.colorScheme
 
     var showFreqDialog by remember { mutableStateOf(false) }
+    var activeTool by remember { mutableStateOf<String?>(null) }
+
+    if (activeTool != null) {
+        com.halfclub.rf.apps.batchc.SpectrumBatchCScreen(activeTool!!, vm) { activeTool = null }
+        return
+    }
+
+    val spectrumTools = remember {
+        listOf(
+            "ui_looking_glass_app" to "Looking Glass",
+            "ui_recon" to "Recon",
+            "ui_search" to "Search",
+            "scanner" to "Scanner",
+            "signal_hunter" to "Hunter",
+            "foxhunt" to "Foxhunt",
+            "detector_rx" to "Detector",
+            "hopper" to "Hopper",
+        )
+    }
 
     Column(
         modifier = Modifier
@@ -72,6 +91,16 @@ fun SpectrumScreen(vm: MainViewModel) {
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            spectrumTools.forEach { (id, label) ->
+                FilterChip(selected = false, onClick = { activeTool = id }, label = { Text(label) })
+            }
+        }
         // Hardware & DSP status header
         Row(
             modifier = Modifier

@@ -180,6 +180,9 @@ fun UtilitiesScreen(vm: MainViewModel) {
                 "level" -> BubbleLevelScreen()
                 "freqman" -> FreqmanPanel(vm)
                 "antenna_calc" -> AntennaCalcPanel(settings.centerFreqHz)
+                "time_sink" -> com.halfclub.rf.apps.batchc.TimeSinkScreen(vm)
+                "wardrivemap" -> com.halfclub.rf.apps.batchc.WardriveMapScreen(vm)
+                "remote" -> com.halfclub.rf.apps.batchc.RemoteBridgeScreen(vm)
                 else -> Text("Module not found")
             }
         } else {

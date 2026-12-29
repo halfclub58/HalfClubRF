@@ -46,6 +46,12 @@ fun CaptureScreen(vm: MainViewModel) {
     val captures by vm.captures.collectAsStateWithLifecycle()
     val cs = MaterialTheme.colorScheme
     var label by remember { mutableStateOf("") }
+    var showReplay by remember { mutableStateOf(false) }
+
+    if (showReplay) {
+        com.halfclub.rf.apps.batchc.ReplayPlaylistScreen(vm) { showReplay = false }
+        return
+    }
 
     Column(
         modifier = Modifier
@@ -53,7 +59,14 @@ fun CaptureScreen(vm: MainViewModel) {
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text("IQ Capture & Sidecar Export", style = MaterialTheme.typography.titleLarge)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text("IQ Capture & Sidecar Export", style = MaterialTheme.typography.titleLarge)
+            FilterChip(selected = false, onClick = { showReplay = true }, label = { Text("Replay") })
+        }
         Card(colors = CardDefaults.cardColors(containerColor = cs.surfaceContainerLow)) {
             Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(

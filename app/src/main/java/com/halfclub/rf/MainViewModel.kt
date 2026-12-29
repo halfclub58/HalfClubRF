@@ -115,6 +115,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         com.halfclub.rf.apps.rx.allBatchBDecoders().associate { dec ->
             dec.id to com.halfclub.rf.apps.rx.RxDecoderController(dec)
         }
+    val batchCControllers: Map<String, com.halfclub.rf.apps.batchc.BaseBatchCController> =
+        com.halfclub.rf.apps.batchc.allBatchCControllers().associateBy { it.toolId }
 
     private val spectrumController = object : SdrToolController {
         override val toolId = "spectrum"
@@ -143,6 +145,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         registry.register(metronomeController)
         registry.register(morseController)
         rxControllers.values.forEach { registry.register(it) }
+        batchCControllers.values.forEach { registry.register(it) }
         loadFreqman()
         refreshCaptures()
 
